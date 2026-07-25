@@ -1,0 +1,21 @@
+{
+  "name": "Kanban Desk by Yalkee",
+  "short_name": "KDesk",
+  "icons": [
+    {
+      "src": "/Kanban-Desk/images/logo-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/Kanban-Desk/images/logo-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "theme_color": "#2a2a2a",
+  "background_color": "#242424",
+  "display": "standalone"
+}

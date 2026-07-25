@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="ru">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kanban Desk</title>
+    <link rel="icon" type="image/png" href="images/favicon-96x96.png" sizes="96x96">
+    <link rel="icon" type="image/svg+xml" href="images/favicon.svg">
+    <link rel="shortcut icon" href="images/favicon.ico">
+    <link rel="apple-touch-icon" sizes="180x180" href="images/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-title" content="KDesk">
+    <link rel="manifest" href="images/site.webmanifest">
+    <link href="https://cdn.jsdelivr.net/npm/remixicon@4.6.0/fonts/remixicon.css" rel="stylesheet">
+    <style>
+        :root {
+            --border-radius: 8px;
+            --bg: #d6d8db;
+            --surface: #eff0f1;
+            --border: #e5e7eb;
+            --text: #374151;
+            --text-secondary: #6b7280;
+            --primary: #3b82f6;
+            --danger: #ef4444;
+            --card-bg: #f9fafb;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+            --task-font-size: 0.9rem;
+            --column-title-font-size: 0.95rem;
+            --modal-font-size: 0.9rem;
+            --column-width: 280px;
+            --task-line-height: 1.4;
+            --task-letter-spacing: 0;
+            --task-max-height: 800px;
+            --text-shadow-opacity: 0;
+            --text-shadow-blur: 3px;
+            --text-shadow-offset: 2px;
+            --enable-transitions: 1;
+            --font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            --stretch-columns: 0;
+            --task-shadow-opacity: 0;
+            --task-shadow-blur: 5px;
+            --task-shadow-distance: 5px;
+            --task-shadow-angle: 45deg;
+            --accordion-scale-bg: #fce8e8;
+            --accordion-text-bg: #eaf7ea;
+            --accordion-task-bg: #e8f0fe;
+            --accordion-scale-text: #333;
+            --accordion-text-text: #333;
+            --accordion-task-text: #333;
+        }
+
+        body.dark {
+            --bg: #191a1b;
+            --surface: #252525;
+            --border: #494949;
+            --text: #e0e0e0;
+            --text-secondary: #a0a0a0;
+            --card-bg: #2c2c2c;
+            --card-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+            --accordion-scale-bg: #311a1c;
+            --accordion-text-bg: #182215;
+            --accordion-task-bg: #1a252b;
+            --accordion-scale-text: #ffffff;
+            --accordion-text-text: #ffffff;
+            --accordion-task-text: #ffffff;
+        }
+
+        body.no-transitions * {
+            transition: none !important;
+            animation: none !important;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            scrollbar-width: none;
+            -ms-overflow-style: none;
+            user-select: none;
+        }
+
+        *::-webkit-scrollbar {
+            display: none;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg);
+            background-image: url("data:image/svg+xml,%3Csvg width='250' height='400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.075'/%3E%3C/svg%3E");
+            background-size: 250px 250px;
+            opacity: 1;
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: auto;
+            transition: background-color 0.3s, color 0.3s;
+            position: relative;
+        }
+
+        .settings-trigger-area {
+            position: fixed;
+            top: 0;
+            right: 0;
+            width: 70px;
+            height: 70px;
+            z-index: 1000;
+            display: flex;
+            align-items: flex-start;
+            justify-content: flex-end;
+            padding: 16px;
+            cursor: default;
+        }
+
+        .settings-btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--border-radius);
+            width: 38px;
+            height: 38px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity 0.2s ease, box-shadow 0.2s;
+            box-shadow: var(--card-shadow);
+            color: var(--text-secondary);
+            font-size: 1.2rem;
+            pointer-events: none;
+        }
+
+        .settings-trigger-area:hover .settings-btn {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .settings-btn:hover {
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.08);
+            color: var(--text);
+        }
+
+        .board-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            width: 100%;
+            height: 100%;
+            padding: 20px;
+            overflow-x: auto;
+            overflow-y: auto;
+        }
+
+        body.stretch-columns .board-wrapper {
+            padding: 24px;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .board {
+            display: flex;
+            gap: 24px;
+            min-width: min-content;
+            padding: 10px;
+            align-items: flex-start;
+        }
+
+        body.stretch-columns .board {
+            height: 100%;
+            align-items: stretch;
+            padding: 0;
+        }
+
+        .column {
+            background: var(--surface);
+            border: 2px solid var(--border);
+            border-radius: var(--border-radius);
+            width: var(--column-width);
+            min-height: 400px;
+            display: flex;
+            flex-direction: column;
+            box-shadow: var(--card-shadow);
+            transition: box-shadow 0.2s;
+            position: relative;
+            background-image: url("data:image/svg+xml,%3Csvg width='300' height='100' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n2'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.91' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n2)' opacity='0.02'/%3E%3C/svg%3E");
+            background-size: 520px 1200px;
+        }
+
+        body.stretch-columns .column {
+            min-height: 0;
+            height: 100%;
+            flex: 0 0 var(--column-width);
+        }
+
+        .column-header {
+            padding: 14px 16px;
+            border-bottom: 2px solid var(--border);
+            font-weight: 600;
+            font-size: var(--column-title-font-size);
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            user-select: none;
+            flex-shrink: 0;
+        }
+
+        .task-list {
+            flex: 1;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            min-height: 120px;
+            position: relative;
+        }
+
+        body.stretch-columns .task-list {
+            overflow-y: auto;
+            min-height: 0;
+            justify-content: flex-start;
+        }
+
+        .column.empty .task-list {
+            justify-content: center;
+            align-items: center;
+        }
+
+        .task-item {
+            background: var(--card-bg);
+            border-radius: var(--border-radius);
+            padding: 8px 10px;
+            display: flex;
+            align-items: flex-start;
+            gap: 8px;
+            cursor: pointer;
+            transition: border 0.1s, box-shadow 0.1s;
+            position: relative;
+            font-size: var(--task-font-size);
+            word-break: break-word;
+            border: 4px solid transparent;
+            min-height: 44px;
+            max-height: var(--task-max-height);
+            overflow: hidden;
+            box-shadow: none;
+        }
+
+        .task-item:hover {
+            border-color: var(--task-darker-color, #6b7280);
+            box-shadow: none;
+        }
+
+        .task-icon {
+            font-size: 1.1rem;
+            color: inherit;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .task-text {
+            flex: 1;
+            line-height: var(--task-line-height);
+            letter-spacing: var(--task-letter-spacing);
+            text-shadow: none;
+            overflow: hidden;
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+        }
+
+        .move-arrows {
+            display: flex;
+            gap: 2px;
+            position: absolute;
+            right: 8px;
+            top: 50%;
+            transform: translateY(-50%);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.15s;
+        }
+
+        .task-item:hover .move-arrows {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .move-btn {
+            background: rgba(255, 255, 255, 0.85);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            width: 22px;
+            height: 22px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 1rem;
+            color: var(--text-secondary);
+            transition: border-width 0.1s, border-color 0.1s;
+            line-height: 1;
+            backdrop-filter: blur(2px);
+            box-sizing: border-box;
+        }
+
+        .move-btn:hover {
+            border-width: 2px;
+            border-color: var(--text-secondary);
+        }
+
+        .move-btn.disabled {
+            visibility: hidden;
+            pointer-events: none;
+        }
+
+        .add-task-btn {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #9ca3af;
+            cursor: pointer;
+            transition: color 0.15s, background 0.15s;
+            border: 1px dashed transparent;
+            border-radius: var(--border-radius);
+            background: transparent;
+            user-select: none;
+        }
+
+        .column.empty .add-task-btn {
+            font-size: 2.2rem;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            border: none;
+        }
+
+        .column:not(.empty) .add-task-btn {
+            font-size: 1.4rem;
+            padding: 8px;
+            margin-top: 4px;
+            border: 1px dashed var(--border);
+            width: 100%;
+            text-align: center;
+        }
+
+        .add-task-btn:hover {
+            color: var(--primary);
+            border-color: var(--primary);
+            background: rgba(59, 130, 246, 0.05);
+        }
+
+        .modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(4px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 2000;
+            visibility: hidden;
+            opacity: 0;
+            transition: visibility 0s 0.2s, opacity 0.2s;
+            overflow: hidden;
+        }
+
+        .modal-overlay.active {
+            visibility: visible;
+            opacity: 1;
+            transition: visibility 0s 0s, opacity 0.2s;
+        }
+
+        .modal {
+            background: var(--surface);
+            border-radius: calc(var(--border-radius) * 2);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+            width: 90%;
+            max-width: 520px;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 24px;
+            position: relative;
+            border: 1px solid var(--border);
+            color: var(--text);
+            font-size: var(--modal-font-size);
+        }
+
+        .modal-close {
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            background: none;
+            border: none;
+            font-size: 1.4rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: 50%;
+        }
+
+        .modal-close:hover {
+            background: var(--card-bg);
+            color: var(--text);
+        }
+
+        .modal h3 {
+            margin-bottom: 18px;
+            font-weight: 600;
+            font-size: 1.2rem;
+        }
+
+        .form-group {
+            margin-bottom: 16px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 500;
+            margin-bottom: 4px;
+            color: var(--text-secondary);
+        }
+
+        input[type="text"],
+        input[type="color"],
+        input[type="range"],
+        select {
+            width: 100%;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: var(--border-radius);
+            font-family: inherit;
+            font-size: inherit;
+            outline: none;
+            transition: border 0.15s;
+            background: var(--surface);
+            color: var(--text);
+        }
+
+        input[type="color"] {
+            height: 48px;
+            padding: 4px;
+            cursor: pointer;
+            border-radius: var(--border-radius);
+        }
+
+        input[type="text"]:focus,
+        select:focus {
+            border-color: var(--primary);
+        }
+
+        .button {
+            padding: 8px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--border-radius);
+            background: var(--surface);
+            cursor: pointer;
+            font-weight: 500;
+            font-size: inherit;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            transition: background 0.15s, color 0.15s;
+            color: var(--text);
+        }
+
+        .button.primary {
+            background: var(--primary);
+            border-color: var(--primary);
+            color: white;
+        }
+
+        .button.danger {
+            background: var(--danger);
+            border-color: var(--danger);
+            color: white;
+        }
+
+        .button:hover {
+            filter: brightness(0.95);
+        }
+
+        .icon-picker-trigger {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 10px;
+            border: 1px solid var(--border);
+            border-radius: var(--border-radius);
+            cursor: pointer;
+            background: var(--surface);
+        }
+
+        .icon-picker-trigger i {
+            font-size: 1.3rem;
+        }
+
+        .icon-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(100px, 1fr));
+            gap: 8px;
+            margin-top: 12px;
+        }
+
+        .icon-option {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 10px;
+            border: 1px solid var(--border);
+            border-radius: var(--border-radius);
+            cursor: pointer;
+            transition: background 0.15s;
+            font-size: 0.8rem;
+            text-align: center;
+            background: var(--surface);
+        }
+
+        .icon-option i {
+            font-size: 1.6rem;
+            margin-bottom: 4px;
+        }
+
+        .icon-option:hover {
+            background: var(--card-bg);
+        }
+
+        .column-list {
+            list-style: none;
+            margin-bottom: 16px;
+        }
+
+        .column-list-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px;
+            border: 1px solid var(--border);
+            border-radius: var(--border-radius);
+            margin-bottom: 6px;
+            background: var(--surface);
+            cursor: grab;
+            transition: box-shadow 0.1s;
+        }
+
+        .column-list-item.dragging {
+            opacity: 0.5;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+        }
+
+        .column-list-item input {
+            flex: 1;
+            border: 1px solid transparent;
+            background: transparent;
+            font-size: 0.9rem;
+            padding: 4px 6px;
+            border-radius: var(--border-radius);
+            color: var(--text);
+        }
+
+        .column-list-item input:focus {
+            border-color: var(--primary);
+            background: var(--card-bg);
+        }
+
+        .delete-column-btn {
+            background: none;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+            font-size: 1.2rem;
+            width: 28px;
+            height: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            border-radius: var(--border-radius);
+        }
+
+        .delete-column-btn:hover {
+            color: var(--danger);
+            background: rgba(239, 68, 68, 0.1);
+        }
+
+        .global-settings {
+            border-top: 1px solid var(--border);
+            padding-top: 16px;
+            margin-top: 8px;
+        }
+
+        .accordion-toggle {
+            background: none;
+            border: 1px solid var(--border);
+            border-radius: var(--border-radius);
+            padding: 8px 12px;
+            width: 100%;
+            text-align: left;
+            cursor: pointer;
+            font-weight: 500;
+            color: var(--text);
+            background: var(--surface);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .accordion-content {
+            margin-top: 8px;
+            display: none;
+            padding: 8px;
+            border: 1px solid var(--border);
+            border-radius: var(--border-radius);
+            background: var(--surface);
+        }
+
+        .accordion-content.open {
+            display: block;
+        }
+
+        .accordion-content.scale.open {
+            background-color: var(--accordion-scale-bg);
+            color: var(--accordion-scale-text);
+            border-color: var(--accordion-scale-bg);
+        }
+
+        .accordion-content.scale.open label {
+            color: var(--accordion-scale-text);
+        }
+
+        .accordion-content.text-display.open {
+            background-color: var(--accordion-text-bg);
+            color: var(--accordion-text-text);
+            border-color: var(--accordion-text-bg);
+        }
+
+        .accordion-content.text-display.open label {
+            color: var(--accordion-text-text);
+        }
+
+        .accordion-content.task-shadow.open {
+            background-color: var(--accordion-task-bg);
+            color: var(--accordion-task-text);
+            border-color: var(--accordion-task-bg);
+        }
+
+        .accordion-content.task-shadow.open label {
+            color: var(--accordion-task-text);
+        }
+
+        .accordion-toggle.active-scale {
+            background-color: var(--accordion-scale-bg);
+            color: var(--accordion-scale-text);
+            border-color: var(--accordion-scale-bg);
+        }
+
+        .accordion-toggle.active-text {
+            background-color: var(--accordion-text-bg);
+            color: var(--accordion-text-text);
+            border-color: var(--accordion-text-bg);
+        }
+
+        .accordion-toggle.active-tasks {
+            background-color: var(--accordion-task-bg);
+            color: var(--accordion-task-text);
+            border-color: var(--accordion-task-bg);
+        }
+
+        .inline-toggles {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+
+        .inline-toggles label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 0.9rem;
+            cursor: pointer;
+            color: var(--text-secondary);
+        }
+
+        .center {
+            display: flex;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .button-row {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 12px;
+        }
+    </style>
+</head>
+
+<body class="">
+
+    <div class="settings-trigger-area">
+        <button class="settings-btn" id="openSettingsBtn" title="Настройки">
+            <i class="ri-settings-3-line"></i>
+        </button>
+    </div>
+
+    <div class="board-wrapper">
+        <div class="board" id="boardContainer"></div>
+    </div>
+
+    <div class="modal-overlay" id="taskModalOverlay">
+        <div class="modal" id="taskModal">
+            <button class="modal-close" id="closeTaskModalBtn"><i class="ri-close-line"></i></button>
+            <h3 data-i18n="edit_task">Редактирование задачи</h3>
+            <div class="form-group">
+                <label data-i18n="task_title">Название</label>
+                <input type="text" id="taskTitleInput" data-i18n-placeholder="task_title_placeholder">
+            </div>
+            <div class="form-group">
+                <label data-i18n="color">Цвет</label>
+                <input type="color" id="taskColorInput" value="#4f46e5">
+            </div>
+            <div class="form-group">
+                <label data-i18n="icon">Иконка</label>
+                <div class="icon-picker-trigger" id="openIconPickerBtn">
+                    <i id="selectedIconPreview" class="ri-emotion-line"></i>
+                    <span id="iconNameLabel" data-i18n="no_icon">Нет иконки</span>
+                    <i class="ri-arrow-down-s-line" style="margin-left:auto;"></i>
+                </div>
+            </div>
+            <div style="display: flex; justify-content: space-between; margin-top: 20px;">
+                <button class="button danger" id="deleteTaskBtn">
+                    <i class="ri-delete-bin-7-fill"></i> <span data-i18n="delete_task">Удалить задачу</span>
+                </button>
+                <button class="button primary" id="saveTaskBtn" data-i18n="save">Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="iconPickerOverlay">
+        <div class="modal" style="max-width: 620px;">
+            <button class="modal-close" id="closeIconPickerBtn"><i class="ri-close-line"></i></button>
+            <h3 data-i18n="choose_icon">Выберите иконку</h3>
+            <div class="icon-search">
+                <input type="text" id="iconSearchInput" data-i18n-placeholder="search_icon_placeholder"
+                    style="width:100%;">
+            </div>
+            <div class="icon-grid" id="iconGridContainer"></div>
+        </div>
+    </div>
+
+    <div class="modal-overlay" id="settingsModalOverlay">
+        <div class="modal" id="settingsModal">
+            <button class="modal-close" id="closeSettingsModalBtn"><i class="ri-close-line"></i></button>
+            <h3 data-i18n="settings">Настройки</h3>
+            <h4 data-i18n="columns" style="margin-bottom: 8px;">Колонки</h4>
+            <ul class="column-list" id="columnListContainer"></ul>
+            <div class="center"><button class="button" id="addColumnBtn"><i class="ri-add-line"></i> <span
+                        data-i18n="add_column">Добавить колонку</span></button></div>
+
+            <div class="global-settings">
+                <div class="inline-toggles">
+                    <label><input type="checkbox" id="darkModeToggle"> <span data-i18n="dark_theme">Тёмная
+                            тема</span></label>
+                    <label><input type="checkbox" id="borderRadiusToggle" checked> <span
+                            data-i18n="rounded_corners">Скругления</span></label>
+                    <label><input type="checkbox" id="transitionsToggle" checked> <span
+                            data-i18n="smoothness">Плавность</span></label>
+                    <label><input type="checkbox" id="stretchColumnsToggle"> <span data-i18n="stretch_columns">Растянуть
+                            по высоте</span></label>
+                </div>
+
+                <button class="accordion-toggle" id="scaleAccordionBtn">
+                    <span data-i18n="scale">Масштаб</span> <i class="ri-arrow-down-s-line"></i>
+                </button>
+                <div class="accordion-content scale" id="scaleAccordionContent">
+                    <div class="form-group">
+                        <label><span data-i18n="task_font_size">Размер текста задач</span> (<span
+                                id="taskFontSizeValue">0.9</span>rem)</label>
+                        <input type="range" id="taskFontSizeRange" min="0.7" max="1.5" step="0.05" value="0.9">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="column_title_font_size">Размер названий колонок</span> (<span
+                                id="columnTitleFontSizeValue">0.95</span>rem)</label>
+                        <input type="range" id="columnTitleFontSizeRange" min="0.7" max="1.5" step="0.05" value="0.95">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="modal_font_size">Размер текста настроек</span> (<span
+                                id="modalFontSizeValue">0.9</span>rem)</label>
+                        <input type="range" id="modalFontSizeRange" min="0.7" max="1.5" step="0.05" value="0.9">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="column_width">Ширина колонок</span> (<span
+                                id="columnWidthValue">280</span>px)</label>
+                        <input type="range" id="columnWidthRange" min="200" max="500" step="10" value="280">
+                    </div>
+                </div>
+
+                <button class="accordion-toggle" id="textDisplayAccordionBtn" style="margin-top:8px;">
+                    <span data-i18n="text_display">Отображение текста</span> <i class="ri-arrow-down-s-line"></i>
+                </button>
+                <div class="accordion-content text-display" id="textDisplayAccordionContent">
+                    <div class="form-group">
+                        <label><span data-i18n="text_shadow">Тень текста</span> (<span
+                                data-i18n="text_shadow_opacity">прозрачность</span> <span
+                                id="textShadowValue">0</span>%)</label>
+                        <input type="range" id="textShadowRange" min="0" max="100" value="0" step="5">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="text_shadow_blur">Размытие тени</span> (<span
+                                id="textShadowBlurValue">3</span>px)</label>
+                        <input type="range" id="textShadowBlurRange" min="0" max="20" value="3" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="text_shadow_offset">Смещение тени</span> (<span
+                                id="textShadowOffsetValue">2</span>px)</label>
+                        <input type="range" id="textShadowOffsetRange" min="0" max="10" value="2" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="line_height">Межстрочный интервал</span> (<span
+                                id="lineHeightValue">1.4</span>)</label>
+                        <input type="range" id="lineHeightRange" min="1" max="2.5" step="0.1" value="1.4">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="letter_spacing">Межбуквенный интервал</span> (<span
+                                id="letterSpacingValue">0</span>px)</label>
+                        <input type="range" id="letterSpacingRange" min="-1" max="5" step="0.2" value="0">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="max_task_height">Макс. высота задачи</span> (<span
+                                id="maxTaskHeightValue">800</span>px)</label>
+                        <input type="range" id="maxTaskHeightRange" min="100" max="800" step="10" value="800">
+                    </div>
+                    <div class="form-group">
+                        <label data-i18n="font_family">Шрифт</label>
+                        <select id="fontFamilySelect">
+                            <option value="'Inter', system-ui, -apple-system, sans-serif">Системный (Inter)</option>
+                            <option value="Arial, sans-serif">Arial</option>
+                            <option value="'Helvetica Neue', Helvetica, sans-serif">Helvetica</option>
+                            <option value="'Times New Roman', Times, serif">Times New Roman</option>
+                            <option value="'Courier New', Courier, monospace">Courier New</option>
+                            <option value="Verdana, Geneva, sans-serif">Verdana</option>
+                            <option value="Georgia, 'Times New Roman', serif">Georgia</option>
+                            <option value="'Trebuchet MS', sans-serif">Trebuchet MS</option>
+                            <option value="'Comic Sans MS', cursive, sans-serif">Comic Sans MS</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button class="accordion-toggle" id="taskShadowAccordionBtn" style="margin-top:8px;">
+                    <span data-i18n="task_shadow">Задачи</span> <i class="ri-arrow-down-s-line"></i>
+                </button>
+                <div class="accordion-content task-shadow" id="taskShadowAccordionContent">
+                    <div class="form-group">
+                        <label><span data-i18n="task_shadow_opacity">Прозрачность тени</span> (<span
+                                id="taskShadowOpacityValue">0</span>%)</label>
+                        <input type="range" id="taskShadowOpacityRange" min="0" max="100" value="0" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="task_shadow_blur">Рассеивание тени</span> (<span
+                                id="taskShadowBlurValue2">5</span>px)</label>
+                        <input type="range" id="taskShadowBlurRange2" min="0" max="30" value="5" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="task_shadow_distance">Расстояние тени</span> (<span
+                                id="taskShadowDistanceValue">5</span>px)</label>
+                        <input type="range" id="taskShadowDistanceRange" min="0" max="20" value="5" step="1">
+                    </div>
+                    <div class="form-group">
+                        <label><span data-i18n="task_shadow_angle">Наклон тени</span> (<span
+                                id="taskShadowAngleValue">45</span>°)</label>
+                        <input type="range" id="taskShadowAngleRange" min="0" max="360" value="45" step="1">
+                    </div>
+                </div>
+
+                <div class="button-row">
+                    <button class="button" id="exportAllBtn"><i class="ri-download-2-line"></i> <span
+                            data-i18n="export_all">Экспорт всего</span></button>
+                    <button class="button" id="importBtn"><i class="ri-upload-2-line"></i> <span
+                            data-i18n="import_json">Импорт JSON</span></button>
+                </div>
+                <input type="file" id="importFileInput" accept=".json" style="display: none;">
+
+                <div class="language-switcher"
+                    style="margin-top:14px; display:flex; align-items:center; gap:8px; justify-content:center; font-weight:500; color:var(--text-secondary);">
+                    <span data-i18n="lang">LANG :</span>
+                    <span id="langRuBtn" class="lang-flag" data-lang="ru"
+                        style="cursor:pointer; display:inline-flex; align-items:center; gap:4px; opacity:1;">
+                        RU
+                    </span>
+                    <span id="langEnBtn" class="lang-flag" data-lang="en"
+                        style="cursor:pointer; display:inline-flex; align-items:center; gap:4px; opacity:0.3;">
+                        EN
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('sw.js').catch(err => console.log('SW registration failed:', err));
+            });
+        }
+
+        const translations = {
+            ru: {
+                settings: "Настройки",
+                columns: "Колонки",
+                add_column: "Добавить колонку",
+                dark_theme: "Тёмная тема",
+                rounded_corners: "Скругления",
+                smoothness: "Плавность",
+                stretch_columns: "Растянуть по высоте",
+                scale: "Масштаб",
+                text_display: "Отображение текста",
+                task_shadow: "Задачи",
+                task_font_size: "Размер текста задач",
+                column_title_font_size: "Размер названий колонок",
+                modal_font_size: "Размер текста настроек",
+                column_width: "Ширина колонок",
+                line_height: "Межстрочный интервал",
+                letter_spacing: "Межбуквенный интервал",
+                max_task_height: "Макс. высота задачи",
+                text_shadow: "Тень текста",
+                text_shadow_opacity: "Прозрачность тени",
+                text_shadow_blur: "Размытие тени",
+                text_shadow_offset: "Смещение тени",
+                font_family: "Шрифт",
+                task_shadow_opacity: "Прозрачность тени",
+                task_shadow_blur: "Рассеивание тени",
+                task_shadow_distance: "Расстояние тени",
+                task_shadow_angle: "Наклон тени",
+                export_all: "Экспорт всего",
+                import_json: "Импорт JSON",
+                lang: "LANG :",
+                edit_task: "Редактирование задачи",
+                task_title: "Название",
+                task_title_placeholder: "Название задачи",
+                color: "Цвет",
+                icon: "Иконка",
+                no_icon: "Нет иконки",
+                delete_task: "Удалить задачу",
+                save: "Сохранить",
+                choose_icon: "Выберите иконку",
+                search_icon_placeholder: "Поиск по названию...",
+                new_task_title: "Новая задача",
+                new_column_name: "Новая колонка",
+                untitled: "Без названия",
+                confirm_delete_column: (count, name) => `В колонке «${name}» есть ${count} задач(а). Удалить колонку и все задачи в ней?`,
+                at_least_one_column: "Должна быть хотя бы одна колонка",
+                invalid_json: "Неверный формат файла.",
+                json_error: "Ошибка чтения JSON."
+            },
+            en: {
+                settings: "Settings",
+                columns: "Columns",
+                add_column: "Add column",
+                dark_theme: "Dark theme",
+                rounded_corners: "Rounded corners",
+                smoothness: "Smoothness",
+                stretch_columns: "Stretch columns",
+                scale: "Scale",
+                text_display: "Text display",
+                task_shadow: "Tasks",
+                task_font_size: "Task font size",
+                column_title_font_size: "Column title font size",
+                modal_font_size: "Settings text size",
+                column_width: "Column width",
+                line_height: "Line height",
+                letter_spacing: "Letter spacing",
+                max_task_height: "Max task height",
+                text_shadow: "Text shadow",
+                text_shadow_opacity: "Opacity",
+                text_shadow_blur: "Blur",
+                text_shadow_offset: "Offset",
+                font_family: "Font",
+                task_shadow_opacity: "Shadow opacity",
+                task_shadow_blur: "Blur",
+                task_shadow_distance: "Distance",
+                task_shadow_angle: "Angle",
+                export_all: "Export all",
+                import_json: "Import JSON",
+                lang: "LANG :",
+                edit_task: "Edit task",
+                task_title: "Title",
+                task_title_placeholder: "Task title",
+                color: "Color",
+                icon: "Icon",
+                no_icon: "No icon",
+                delete_task: "Delete task",
+                save: "Save",
+                choose_icon: "Choose icon",
+                search_icon_placeholder: "Search by name...",
+                new_task_title: "New task",
+                new_column_name: "New column",
+                untitled: "Untitled",
+                confirm_delete_column: (count, name) => `Column "${name}" has ${count} task(s). Delete column and all tasks?`,
+                at_least_one_column: "At least one column must remain",
+                invalid_json: "Invalid file format.",
+                json_error: "JSON read error."
+            }
+        };
+
+        let currentLang = localStorage.getItem('kanban-lang') || 'ru';
+        function t(key, ...args) {
+            const langPack = translations[currentLang] || translations['ru'];
+            let msg = langPack[key] || key;
+            if (typeof msg === 'function') return msg(...args);
+            return msg;
+        }
+
+        function applyLanguage() {
+            document.documentElement.lang = currentLang;
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.dataset.i18n;
+                el.textContent = t(key);
+            });
+            document.querySelectorAll('[data-i18n-placeholder]').forEach(el => {
+                el.placeholder = t(el.dataset.i18nPlaceholder);
+            });
+            const ruBtn = document.getElementById('langRuBtn');
+            const enBtn = document.getElementById('langEnBtn');
+            if (ruBtn && enBtn) {
+                ruBtn.style.opacity = currentLang === 'ru' ? '1' : '0.3';
+                enBtn.style.opacity = currentLang === 'en' ? '1' : '0.3';
+            }
+            const settBtn = document.getElementById('openSettingsBtn');
+            if (settBtn) settBtn.title = t('settings');
+        }
+
+        function setLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem('kanban-lang', lang);
+            applyLanguage();
+            renderBoard();
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            applyLanguage();
+            document.getElementById('langRuBtn').addEventListener('click', () => setLanguage('ru'));
+            document.getElementById('langEnBtn').addEventListener('click', () => setLanguage('en'));
+        });
+
+        (function () {
+            const DEFAULT_SETTINGS = {
+                darkMode: true,
+                borderRadius: true,
+                transitions: false,
+                stretchColumns: true,
+                taskFontSize: 1.15,
+                columnTitleFontSize: 1.5,
+                modalFontSize: 1.15,
+                columnWidth: 320,
+                lineHeight: 1.3,
+                letterSpacing: -0.8,
+                maxTaskHeight: 800,
+                textShadowOpacity: 100,
+                textShadowBlur: 1,
+                textShadowOffset: 1,
+                fontFamily: "'Inter', system-ui, -apple-system, sans-serif",
+                taskShadowOpacity: 65,
+                taskShadowBlur: 0,
+                taskShadowDistance: 4,
+                taskShadowAngle: 45
+            };
+            const DEFAULT_COLUMNS = [
+                {
+                    id: "c1",
+                    name: "Tasks",
+                    tasks: [
+                        {
+                            id: "ms06k4inq050nc",
+                            title: "SCSS review",
+                            color: "#2a73c0",
+                            icon: "ri-brush-fill"
+                        },
+                        {
+                            id: "ms06k73rw6x8ip",
+                            title: "Project Defect: \"Bugs\"",
+                            color: "#20a247",
+                            icon: "ri-bug-fill"
+                        }
+                    ]
+                },
+                {
+                    id: "c2",
+                    name: "In progress",
+                    tasks: []
+                },
+                {
+                    id: "ms06nhbvsslgjf",
+                    name: "Done",
+                    tasks: [
+                        {
+                            id: "ms06k4zt7be13o",
+                            title: "Bug-report for project",
+                            color: "#f6fe86",
+                            icon: "ri-reply-fill"
+                        }
+                    ]
+                }
+            ];
+
+            const iconOptions = [
+                { name: "ri-emotion-line", label: "smile (смайлик)" },
+                { name: "ri-star-fill", label: "star (звезда)" },
+                { name: "ri-heart-fill", label: "heart (сердце)" },
+                { name: "ri-fire-fill", label: "fire (огонь)" },
+                { name: "ri-thumb-up-fill", label: "like (лайк)" },
+                { name: "ri-thumb-down-fill", label: "dislike (дизлайк)" },
+                { name: "ri-flag-fill", label: "flag (флаг)" },
+                { name: "ri-bookmark-fill", label: "bookmark (закладка)" },
+                { name: "ri-calendar-fill", label: "calendar (календарь)" },
+                { name: "ri-timer-fill", label: "timer (таймер)" },
+                { name: "ri-alarm-fill", label: "alarm (будильник)" },
+                { name: "ri-bell-fill", label: "bell (колокольчик)" },
+                { name: "ri-message-fill", label: "message (сообщение)" },
+                { name: "ri-mail-fill", label: "mail (почта)" },
+                { name: "ri-phone-fill", label: "phone (телефон)" },
+                { name: "ri-user-fill", label: "user (пользователь)" },
+                { name: "ri-group-fill", label: "group (группа)" },
+                { name: "ri-settings-3-fill", label: "settings (настройки)" },
+                { name: "ri-tools-fill", label: "tools (инструменты)" },
+                { name: "ri-lock-fill", label: "lock (замок)" },
+                { name: "ri-key-fill", label: "key (ключ)" },
+                { name: "ri-shield-fill", label: "shield (щит)" },
+                { name: "ri-eye-fill", label: "eye (глаз)" },
+                { name: "ri-eye-off-fill", label: "eye off (скрыть)" },
+                { name: "ri-image-fill", label: "image (картинка)" },
+                { name: "ri-video-fill", label: "video (видео)" },
+                { name: "ri-music-fill", label: "music (музыка)" },
+                { name: "ri-headphone-fill", label: "headphone (наушники)" },
+                { name: "ri-file-fill", label: "file (файл)" },
+                { name: "ri-folder-fill", label: "folder (папка)" },
+                { name: "ri-archive-fill", label: "archive (архив)" },
+                { name: "ri-delete-bin-7-fill", label: "trash (мусорка)" },
+                { name: "ri-edit-fill", label: "edit (редактировать)" },
+                { name: "ri-paint-fill", label: "paint (краска)" },
+                { name: "ri-brush-fill", label: "brush (кисть)" },
+                { name: "ri-drop-fill", label: "drop (капля)" },
+                { name: "ri-sun-fill", label: "sun (солнце)" },
+                { name: "ri-moon-fill", label: "moon (луна)" },
+                { name: "ri-cloud-fill", label: "cloud (облако)" },
+                { name: "ri-rainbow-fill", label: "rainbow (радуга)" },
+                { name: "ri-rocket-fill", label: "rocket (ракета)" },
+                { name: "ri-globe-fill", label: "globe (глобус)" },
+                { name: "ri-map-pin-fill", label: "map pin (метка)" },
+                { name: "ri-navigation-fill", label: "navigation (навигация)" },
+                { name: "ri-car-fill", label: "car (машина)" },
+                { name: "ri-bike-fill", label: "bike (велосипед)" },
+                { name: "ri-bus-fill", label: "bus (автобус)" },
+                { name: "ri-ship-fill", label: "ship (корабль)" },
+                { name: "ri-plane-fill", label: "plane (самолёт)" },
+                { name: "ri-bank-fill", label: "bank (банк)" },
+                { name: "ri-shopping-cart-fill", label: "cart (корзина)" },
+                { name: "ri-gift-fill", label: "gift (подарок)" },
+                { name: "ri-cake-fill", label: "cake (торт)" },
+                { name: "ri-coffee-fill", label: "coffee (кофе)" },
+                { name: "ri-cup-fill", label: "cup (чашка)" },
+                { name: "ri-restaurant-fill", label: "restaurant (ресторан)" },
+                { name: "ri-home-fill", label: "home (дом)" },
+                { name: "ri-building-fill", label: "building (здание)" },
+                { name: "ri-lightbulb-fill", label: "lamp (лампочка)" },
+                { name: "ri-bug-fill", label: "bug (жук)" },
+                { name: "ri-ghost-fill", label: "ghost (призрак)" },
+                { name: "ri-alien-fill", label: "alien (инопланетянин)" },
+                { name: "ri-camera-fill", label: "camera (камера)" },
+                { name: "ri-mic-fill", label: "mic (микрофон)" },
+                { name: "ri-movie-fill", label: "movie (кино)" },
+                { name: "ri-tv-fill", label: "tv (телевизор)" },
+                { name: "ri-wifi-fill", label: "wifi (вайфай)" },
+                { name: "ri-bluetooth-fill", label: "bluetooth (блютуз)" },
+                { name: "ri-battery-fill", label: "battery (батарея)" },
+                { name: "ri-plug-fill", label: "plug (вилка)" },
+                { name: "ri-link", label: "link (ссылка)" },
+                { name: "ri-unlink", label: "unlink (разорвать)" },
+                { name: "ri-download-fill", label: "download (скачать)" },
+                { name: "ri-upload-fill", label: "upload (загрузить)" },
+                { name: "ri-refresh-fill", label: "refresh (обновить)" },
+                { name: "ri-save-fill", label: "save (сохранить)" },
+                { name: "ri-printer-fill", label: "printer (принтер)" },
+                { name: "ri-hard-drive-fill", label: "hdd (диск)" },
+                { name: "ri-cpu-fill", label: "cpu (процессор)" },
+                { name: "ri-database-fill", label: "database (база данных)" },
+                { name: "ri-code-fill", label: "code (код)" },
+                { name: "ri-terminal-fill", label: "terminal (терминал)" },
+                { name: "ri-pencil-fill", label: "pencil (карандаш)" },
+                { name: "ri-eraser-fill", label: "eraser (ластик)" },
+                { name: "ri-scissors-fill", label: "scissors (ножницы)" },
+                { name: "ri-ruler-fill", label: "ruler (линейка)" },
+                { name: "ri-compasses-fill", label: "compass (циркуль)" },
+                { name: "ri-hourglass-fill", label: "hourglass (часы)" },
+                { name: "ri-magic-fill", label: "magic (магия)" },
+                { name: "ri-leaf-fill", label: "leaf (лист)" },
+                { name: "ri-plant-fill", label: "plant (растение)" },
+                { name: "ri-flower-fill", label: "flower (цветок)" },
+                { name: "ri-tree-fill", label: "tree (дерево)" },
+                { name: "ri-seedling-fill", label: "seedling (росток)" },
+                { name: "ri-umbrella-fill", label: "umbrella (зонт)" },
+                { name: "ri-flashlight-fill", label: "flashlight (фонарик)" },
+                { name: "ri-lightbulb-flash-fill", label: "flash lamp (вспышка)" },
+                { name: "ri-door-open-fill", label: "door open (дверь открыта)" },
+                { name: "ri-door-closed-fill", label: "door closed (дверь закрыта)" },
+                { name: "ri-window-fill", label: "window (окно)" },
+                { name: "ri-sofa-fill", label: "sofa (диван)" },
+                { name: "ri-bed-fill", label: "bed (кровать)" },
+                { name: "ri-fridge-fill", label: "fridge (холодильник)" },
+                { name: "ri-oven-fill", label: "oven (плита)" },
+                { name: "ri-shirt-fill", label: "shirt (рубашка)" },
+                { name: "ri-t-shirt-fill", label: "t-shirt (футболка)" },
+                { name: "ri-pantone-fill", label: "pantone (пантон)" },
+                { name: "ri-palette-fill", label: "palette (палитра)" },
+                { name: "ri-bear-smile-fill", label: "bear (медведь)" },
+                { name: "ri-android-fill", label: "android (робот)" },
+                { name: "ri-apple-fill", label: "apple (яблоко)" },
+                { name: "ri-windows-fill", label: "windows (окна)" },
+                { name: "ri-chrome-fill", label: "chrome (браузер)" },
+                { name: "ri-edge-fill", label: "edge (браузер)" },
+                { name: "ri-firefox-fill", label: "firefox (браузер)" },
+                { name: "ri-safari-fill", label: "safari (браузер)" },
+                { name: "ri-github-fill", label: "github (гитхаб)" },
+                { name: "ri-discord-fill", label: "discord (дискорд)" },
+                { name: "ri-telegram-fill", label: "telegram (телеграм)" },
+                { name: "ri-whatsapp-fill", label: "whatsapp (ватсап)" },
+                { name: "ri-instagram-fill", label: "instagram (инстаграм)" },
+                { name: "ri-facebook-fill", label: "facebook (фейсбук)" },
+                { name: "ri-twitter-fill", label: "twitter (твиттер)" },
+                { name: "ri-youtube-fill", label: "youtube (ютуб)" },
+                { name: "ri-spotify-fill", label: "spotify (спотифай)" },
+                { name: "ri-soundcloud-fill", label: "soundcloud (саундклауд)" },
+                { name: "ri-paypal-fill", label: "paypal (пейпал)" },
+                { name: "ri-visa-fill", label: "visa (виза)" },
+                { name: "ri-mastercard-fill", label: "mastercard (мастеркард)" },
+                { name: "ri-bit-coin-fill", label: "bitcoin (биткоин)" },
+                { name: "ri-money-dollar-circle-fill", label: "dollar (доллар)" },
+                { name: "ri-money-euro-circle-fill", label: "euro (евро)" },
+                { name: "ri-money-pound-circle-fill", label: "pound (фунт)" },
+                { name: "ri-shake-hands-fill", label: "handshake (рукопожатие)" },
+                { name: "ri-team-fill", label: "team (команда)" },
+                { name: "ri-spy-fill", label: "spy (шпион)" },
+                { name: "ri-fingerprint-fill", label: "fingerprint (отпечаток)" },
+                { name: "ri-scan-fill", label: "scan (сканировать)" },
+                { name: "ri-qr-code-fill", label: "qr code (qr-код)" },
+                { name: "ri-barcode-fill", label: "barcode (штрих-код)" },
+                { name: "ri-passport-fill", label: "passport (паспорт)" },
+                { name: "ri-id-card-fill", label: "id card (удостоверение)" },
+                { name: "ri-book-fill", label: "book (книга)" },
+                { name: "ri-book-open-fill", label: "open book (открытая книга)" },
+                { name: "ri-newspaper-fill", label: "newspaper (газета)" },
+                { name: "ri-sticky-note-fill", label: "sticky note (стикер)" },
+                { name: "ri-survey-fill", label: "survey (опрос)" },
+                { name: "ri-clipboard-fill", label: "clipboard (планшет)" },
+                { name: "ri-todo-fill", label: "todo (список дел)" },
+                { name: "ri-list-check", label: "checklist (галочки)" },
+                { name: "ri-check-double-fill", label: "double check (галочки)" },
+                { name: "ri-close-circle-fill", label: "close (закрыть)" },
+                { name: "ri-add-circle-fill", label: "add (добавить)" },
+                { name: "ri-more-fill", label: "more (ещё)" },
+                { name: "ri-menu-fill", label: "menu (меню)" },
+                { name: "ri-function-fill", label: "function (функция)" },
+                { name: "ri-hashtag", label: "hashtag (хэштег)" },
+                { name: "ri-at-fill", label: "at (собака)" },
+                { name: "ri-arrow-up-fill", label: "arrow up (вверх)" },
+                { name: "ri-arrow-down-fill", label: "arrow down (вниз)" },
+                { name: "ri-arrow-left-fill", label: "arrow left (влево)" },
+                { name: "ri-arrow-right-fill", label: "arrow right (вправо)" },
+                { name: "ri-corner-up-left-fill", label: "corner up left (угол)" },
+                { name: "ri-logout-box-r-fill", label: "logout (выход)" },
+                { name: "ri-login-box-r-fill", label: "login (вход)" },
+                { name: "ri-share-fill", label: "share (поделиться)" },
+                { name: "ri-reply-fill", label: "reply (ответить)" },
+                { name: "ri-send-plane-fill", label: "send (отправить)" },
+                { name: "ri-inbox-fill", label: "inbox (входящие)" },
+                { name: "ri-spam-fill", label: "spam (спам)" }
+            ];
+
+            let state = {
+                columns: [],
+                settings: {}
+            };
+
+            function generateId() { return Date.now().toString(36) + Math.random().toString(36).substring(2, 8); }
+            function randomColor(isDark) {
+                const h = Math.floor(Math.random() * 360);
+                const s = isDark ? 50 : 35;
+                const l = isDark ? 60 : 82;
+                return `hsl(${h}, ${s}%, ${l}%)`;
+            }
+            function getLuminance(hex) {
+                let r, g, b;
+                if (hex.startsWith('hsl')) {
+                    const match = hex.match(/hsl\((\d+),\s*(\d+)%,\s*(\d+)%\)/);
+                    if (!match) return 128;
+                    const h = parseInt(match[1]) / 360, s = parseInt(match[2]) / 100, l = parseInt(match[3]) / 100;
+                    let r1, g1, b1;
+                    if (s === 0) r1 = g1 = b1 = l;
+                    else {
+                        const hue2rgb = (p, q, t) => { if (t < 0) t += 1; if (t > 1) t -= 1; if (t < 1 / 6) return p + (q - p) * 6 * t; if (t < 1 / 2) return q; if (t < 2 / 3) return p + (q - p) * (2 / 3 - t) * 6; return p; };
+                        const q = l < 0.5 ? l * (1 + s) : l + s - l * s;
+                        const p = 2 * l - q;
+                        r1 = hue2rgb(p, q, h + 1 / 3); g1 = hue2rgb(p, q, h); b1 = hue2rgb(p, q, h - 1 / 3);
+                    }
+                    r = Math.round(r1 * 255); g = Math.round(g1 * 255); b = Math.round(b1 * 255);
+                } else {
+                    const hexClean = hex.replace('#', '');
+                    r = parseInt(hexClean.substring(0, 2), 16);
+                    g = parseInt(hexClean.substring(2, 4), 16);
+                    b = parseInt(hexClean.substring(4, 6), 16);
+                }
+                return 0.299 * r + 0.587 * g + 0.114 * b;
+            }
+            function getTextColor(hex) { return getLuminance(hex) > 160 ? '#1f2937' : '#ffffff'; }
+            function darkenColor(hex, amount = 30) {
+                let r, g, b;
+                if (hex.startsWith('hsl')) {
+                    const match = hex.match(/hsl\((\d+),\s*(\d+)%,\s*(\d+)%\)/);
+                    if (!match) return hex;
+                    let h = parseInt(match[1]), s = parseInt(match[2]), l = parseInt(match[3]);
+                    l = Math.max(0, l - amount / 2.55);
+                    return `hsl(${h}, ${s}%, ${l}%)`;
+                } else {
+                    const hexClean = hex.replace('#', '');
+                    r = parseInt(hexClean.substring(0, 2), 16);
+                    g = parseInt(hexClean.substring(2, 4), 16);
+                    b = parseInt(hexClean.substring(4, 6), 16);
+                    r = Math.max(0, r - amount); g = Math.max(0, g - amount); b = Math.max(0, b - amount);
+                    return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
+                }
+            }
+
+            function applySettings() {
+                const s = state.settings;
+                document.documentElement.style.setProperty('--task-font-size', s.taskFontSize + 'rem');
+                document.documentElement.style.setProperty('--column-title-font-size', s.columnTitleFontSize + 'rem');
+                document.documentElement.style.setProperty('--modal-font-size', s.modalFontSize + 'rem');
+                document.documentElement.style.setProperty('--column-width', s.columnWidth + 'px');
+                document.documentElement.style.setProperty('--border-radius', s.borderRadius ? '8px' : '0px');
+                document.documentElement.style.setProperty('--task-line-height', s.lineHeight);
+                document.documentElement.style.setProperty('--task-letter-spacing', s.letterSpacing + 'px');
+                document.documentElement.style.setProperty('--task-max-height', s.maxTaskHeight + 'px');
+                document.documentElement.style.setProperty('--font-family', s.fontFamily);
+
+                if (s.darkMode) document.body.classList.add('dark');
+                else document.body.classList.remove('dark');
+                if (!s.transitions) document.body.classList.add('no-transitions');
+                else document.body.classList.remove('no-transitions');
+                if (s.stretchColumns) document.body.classList.add('stretch-columns');
+                else document.body.classList.remove('stretch-columns');
+
+                document.getElementById('darkModeToggle').checked = s.darkMode;
+                document.getElementById('borderRadiusToggle').checked = s.borderRadius;
+                document.getElementById('transitionsToggle').checked = s.transitions;
+                document.getElementById('stretchColumnsToggle').checked = s.stretchColumns;
+                document.getElementById('taskFontSizeRange').value = s.taskFontSize;
+                document.getElementById('taskFontSizeValue').textContent = s.taskFontSize;
+                document.getElementById('columnTitleFontSizeRange').value = s.columnTitleFontSize;
+                document.getElementById('columnTitleFontSizeValue').textContent = s.columnTitleFontSize;
+                document.getElementById('modalFontSizeRange').value = s.modalFontSize;
+                document.getElementById('modalFontSizeValue').textContent = s.modalFontSize;
+                document.getElementById('columnWidthRange').value = s.columnWidth;
+                document.getElementById('columnWidthValue').textContent = s.columnWidth;
+                document.getElementById('lineHeightRange').value = s.lineHeight;
+                document.getElementById('lineHeightValue').textContent = s.lineHeight;
+                document.getElementById('letterSpacingRange').value = s.letterSpacing;
+                document.getElementById('letterSpacingValue').textContent = s.letterSpacing;
+                document.getElementById('maxTaskHeightRange').value = s.maxTaskHeight;
+                document.getElementById('maxTaskHeightValue').textContent = s.maxTaskHeight;
+                document.getElementById('textShadowRange').value = s.textShadowOpacity;
+                document.getElementById('textShadowValue').textContent = s.textShadowOpacity;
+                document.getElementById('textShadowBlurRange').value = s.textShadowBlur;
+                document.getElementById('textShadowBlurValue').textContent = s.textShadowBlur;
+                document.getElementById('textShadowOffsetRange').value = s.textShadowOffset;
+                document.getElementById('textShadowOffsetValue').textContent = s.textShadowOffset;
+                document.getElementById('fontFamilySelect').value = s.fontFamily;
+
+                document.getElementById('taskShadowOpacityRange').value = s.taskShadowOpacity;
+                document.getElementById('taskShadowOpacityValue').textContent = s.taskShadowOpacity;
+                document.getElementById('taskShadowBlurRange2').value = s.taskShadowBlur;
+                document.getElementById('taskShadowBlurValue2').textContent = s.taskShadowBlur;
+                document.getElementById('taskShadowDistanceRange').value = s.taskShadowDistance;
+                document.getElementById('taskShadowDistanceValue').textContent = s.taskShadowDistance;
+                document.getElementById('taskShadowAngleRange').value = s.taskShadowAngle;
+                document.getElementById('taskShadowAngleValue').textContent = s.taskShadowAngle;
+
+                updateAccordionStates();
+            }
+
+            function updateAccordionStates() {
+                const scaleContent = document.getElementById('scaleAccordionContent');
+                const scaleBtn = document.getElementById('scaleAccordionBtn');
+                scaleBtn.classList.toggle('active-scale', scaleContent.classList.contains('open'));
+                const textContent = document.getElementById('textDisplayAccordionContent');
+                const textBtn = document.getElementById('textDisplayAccordionBtn');
+                textBtn.classList.toggle('active-text', textContent.classList.contains('open'));
+                const taskShadowContent = document.getElementById('taskShadowAccordionContent');
+                const taskShadowBtn = document.getElementById('taskShadowAccordionBtn');
+                taskShadowBtn.classList.toggle('active-tasks', taskShadowContent.classList.contains('open'));
+            }
+
+            function saveState() { localStorage.setItem('kanban-state', JSON.stringify(state)); }
+            function loadState() {
+                const saved = localStorage.getItem('kanban-state');
+                if (saved) {
+                    try {
+                        const parsed = JSON.parse(saved);
+                        state.columns = parsed.columns || [];
+                        state.settings = Object.assign({}, DEFAULT_SETTINGS, parsed.settings);
+                        state.columns.forEach(col => { col.tasks = col.tasks || []; col.tasks.forEach(t => { if (!t.icon) t.icon = null; }); });
+                    } catch (e) { resetToDefault(); }
+                } else { resetToDefault(); }
+                if (!state.columns.length) resetToDefault();
+                applySettings();
+            }
+            function resetToDefault() {
+                state.columns = DEFAULT_COLUMNS.map(c => ({ ...c, id: c.id || generateId(), tasks: c.tasks || [] }));
+                state.settings = Object.assign({}, DEFAULT_SETTINGS);
+            }
+
+            const boardContainer = document.getElementById('boardContainer');
+            function renderBoard() {
+                boardContainer.innerHTML = '';
+                const s = state.settings;
+                const isDark = s.darkMode;
+                state.columns.forEach((col, colIndex) => {
+                    const columnEl = document.createElement('div');
+                    columnEl.className = 'column' + (col.tasks.length === 0 ? ' empty' : '');
+                    columnEl.dataset.columnId = col.id;
+                    columnEl.innerHTML = `
+                <div class="column-header">${escapeHtml(col.name)}</div>
+                <div class="task-list">
+                    ${col.tasks.map((task, taskIndex) => renderTask(task, colIndex, taskIndex)).join('')}
+                    <div class="add-task-btn" data-action="add-task" data-column-id="${col.id}"><i class="ri-add-line"></i></div>
+                </div>
+            `;
+                    boardContainer.appendChild(columnEl);
+                });
+
+                document.querySelectorAll('.task-item').forEach(item => {
+                    const taskId = item.dataset.taskId;
+                    const columnId = item.dataset.columnId;
+                    const col = state.columns.find(c => c.id === columnId);
+                    if (!col) return;
+                    const task = col.tasks.find(t => t.id === taskId);
+                    if (!task) return;
+                    const bgColor = task.color || randomColor(isDark);
+                    const darker = darkenColor(bgColor, 40);
+                    item.style.setProperty('--task-darker-color', darker);
+                    const textColor = getTextColor(bgColor);
+                    const shadowColor = textColor === '#1f2937' ? 'rgba(255,255,255,' : 'rgba(0,0,0,';
+                    const textOpacity = s.textShadowOpacity / 100;
+                    const textShadow = textOpacity > 0 ? `${s.textShadowOffset}px ${s.textShadowOffset}px ${s.textShadowBlur}px ${shadowColor}${textOpacity})` : 'none';
+                    item.querySelector('.task-text').style.textShadow = textShadow;
+
+                    const taskOpacity = s.taskShadowOpacity / 100;
+                    const angleRad = s.taskShadowAngle * Math.PI / 180;
+                    const offsetX = Math.round(s.taskShadowDistance * Math.cos(angleRad));
+                    const offsetY = Math.round(s.taskShadowDistance * Math.sin(angleRad));
+                    const taskShadow = taskOpacity > 0 ? `${offsetX}px ${offsetY}px ${s.taskShadowBlur}px rgba(0,0,0,${taskOpacity})` : 'none';
+                    item.style.boxShadow = taskShadow;
+
+                    const lineHeight = parseFloat(s.lineHeight);
+                    const maxHeight = parseFloat(s.maxTaskHeight);
+                    const lines = Math.floor(maxHeight / (parseFloat(s.taskFontSize) * lineHeight * 16));
+                    item.querySelector('.task-text').style.webkitLineClamp = lines > 0 ? lines : 1;
+
+                    item.addEventListener('dblclick', () => openTaskModal(columnId, taskId));
+                });
+
+                document.querySelectorAll('.move-btn').forEach(btn => {
+                    btn.addEventListener('click', e => { e.stopPropagation(); moveTask(btn.dataset.columnId, btn.dataset.taskId, btn.dataset.direction); });
+                });
+                document.querySelectorAll('.add-task-btn').forEach(btn => {
+                    btn.addEventListener('click', e => { e.stopPropagation(); addNewTask(btn.dataset.columnId); });
+                });
+            }
+
+            function renderTask(task, colIndex) {
+                const column = state.columns[colIndex];
+                const canMoveLeft = colIndex > 0;
+                const canMoveRight = colIndex < state.columns.length - 1;
+                const bgColor = task.color || randomColor(state.settings.darkMode);
+                const textColor = getTextColor(bgColor);
+                const iconHtml = task.icon ? `<i class="${task.icon} task-icon"></i>` : '';
+                return `
+            <div class="task-item" style="background-color: ${bgColor}; color: ${textColor};" data-task-id="${task.id}" data-column-id="${column.id}">
+                ${iconHtml}
+                <span class="task-text">${escapeHtml(task.title)}</span>
+                <div class="move-arrows">
+                    <button class="move-btn ${!canMoveLeft ? 'disabled' : ''}" data-direction="left" data-column-id="${column.id}" data-task-id="${task.id}"><i class="ri-arrow-left-s-line"></i></button>
+                    <button class="move-btn ${!canMoveRight ? 'disabled' : ''}" data-direction="right" data-column-id="${column.id}" data-task-id="${task.id}"><i class="ri-arrow-right-s-line"></i></button>
+                </div>
+            </div>`;
+            }
+
+            function escapeHtml(text) { return String(text).replace(/[&<>"]/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[m]); }
+            function getTaskById(columnId, taskId) { const col = state.columns.find(c => c.id === columnId); return col ? col.tasks.find(t => t.id === taskId) : null; }
+            function addNewTask(columnId) {
+                const col = state.columns.find(c => c.id === columnId);
+                if (!col) return;
+                col.tasks.push({ id: generateId(), title: t('new_task_title'), color: randomColor(state.settings.darkMode), icon: null });
+                saveState(); renderBoard();
+            }
+            function moveTask(fromColumnId, taskId, direction) {
+                const fromIndex = state.columns.findIndex(c => c.id === fromColumnId);
+                if (fromIndex === -1) return;
+                const toIndex = direction === 'left' ? fromIndex - 1 : fromIndex + 1;
+                if (toIndex < 0 || toIndex >= state.columns.length) return;
+                const fromCol = state.columns[fromIndex];
+                const taskIndex = fromCol.tasks.findIndex(t => t.id === taskId);
+                if (taskIndex === -1) return;
+                const [task] = fromCol.tasks.splice(taskIndex, 1);
+                state.columns[toIndex].tasks.push(task);
+                saveState(); renderBoard();
+            }
+
+            const taskModalOverlay = document.getElementById('taskModalOverlay');
+            const taskTitleInput = document.getElementById('taskTitleInput');
+            const taskColorInput = document.getElementById('taskColorInput');
+            const selectedIconPreview = document.getElementById('selectedIconPreview');
+            const iconNameLabel = document.getElementById('iconNameLabel');
+            let currentIconClass = null;
+
+            function openTaskModal(columnId, taskId) {
+                const task = getTaskById(columnId, taskId);
+                if (!task) return;
+                state.currentTask = { columnId, taskId };
+                taskTitleInput.value = task.title;
+                taskColorInput.value = task.color;
+                currentIconClass = task.icon;
+                updateIconPreview();
+                taskModalOverlay.classList.add('active');
+            }
+            function closeTaskModal() { taskModalOverlay.classList.remove('active'); state.currentTask = null; }
+            function updateIconPreview() {
+                if (currentIconClass) {
+                    selectedIconPreview.className = currentIconClass;
+                    const found = iconOptions.find(opt => opt.name === currentIconClass);
+                    iconNameLabel.textContent = found ? found.label.split('(')[0].trim() : currentIconClass.replace('ri-', '');
+                } else {
+                    selectedIconPreview.className = 'ri-emotion-line';
+                    iconNameLabel.textContent = t('no_icon');
+                }
+            }
+            function saveTaskChanges() {
+                if (!state.currentTask) return;
+                const { columnId, taskId } = state.currentTask;
+                const task = getTaskById(columnId, taskId);
+                if (!task) return;
+                task.title = taskTitleInput.value.trim() || t('untitled');
+                task.color = taskColorInput.value;
+                task.icon = currentIconClass;
+                saveState(); renderBoard(); closeTaskModal();
+            }
+            function deleteCurrentTask() {
+                if (!state.currentTask) return;
+                const { columnId, taskId } = state.currentTask;
+                const col = state.columns.find(c => c.id === columnId);
+                if (!col) return;
+                col.tasks = col.tasks.filter(t => t.id !== taskId);
+                saveState(); renderBoard(); closeTaskModal();
+            }
+
+            document.getElementById('saveTaskBtn').addEventListener('click', saveTaskChanges);
+            document.getElementById('deleteTaskBtn').addEventListener('click', deleteCurrentTask);
+            document.getElementById('closeTaskModalBtn').addEventListener('click', closeTaskModal);
+            taskModalOverlay.addEventListener('click', e => { if (e.target === taskModalOverlay) closeTaskModal(); });
+
+            const iconPickerOverlay = document.getElementById('iconPickerOverlay');
+            const iconGridContainer = document.getElementById('iconGridContainer');
+            const iconSearchInput = document.getElementById('iconSearchInput');
+
+            function openIconPicker() { renderIconGrid(''); iconSearchInput.value = ''; iconPickerOverlay.classList.add('active'); iconSearchInput.focus(); }
+            function closeIconPicker() { iconPickerOverlay.classList.remove('active'); }
+            function renderIconGrid(filter = '') {
+                const lower = filter.toLowerCase();
+                const filtered = iconOptions.filter(opt => opt.label.toLowerCase().includes(lower) || opt.name.toLowerCase().includes(lower));
+                iconGridContainer.innerHTML = filtered.map(opt => `
+            <div class="icon-option" data-icon="${opt.name}">
+                <i class="${opt.name}"></i>
+                <span>${opt.label}</span>
+            </div>`).join('');
+                document.querySelectorAll('.icon-option').forEach(opt => {
+                    opt.addEventListener('click', () => { currentIconClass = opt.dataset.icon; updateIconPreview(); closeIconPicker(); });
+                });
+            }
+
+            document.getElementById('openIconPickerBtn').addEventListener('click', openIconPicker);
+            document.getElementById('closeIconPickerBtn').addEventListener('click', closeIconPicker);
+            iconPickerOverlay.addEventListener('click', e => { if (e.target === iconPickerOverlay) closeIconPicker(); });
+            iconSearchInput.addEventListener('input', e => renderIconGrid(e.target.value));
+
+            const settingsModalOverlay = document.getElementById('settingsModalOverlay');
+            const columnListContainer = document.getElementById('columnListContainer');
+            const addColumnBtn = document.getElementById('addColumnBtn');
+            const darkModeToggle = document.getElementById('darkModeToggle');
+            const borderRadiusToggle = document.getElementById('borderRadiusToggle');
+            const transitionsToggle = document.getElementById('transitionsToggle');
+            const stretchColumnsToggle = document.getElementById('stretchColumnsToggle');
+            const taskFontSizeRange = document.getElementById('taskFontSizeRange');
+            const columnTitleFontSizeRange = document.getElementById('columnTitleFontSizeRange');
+            const modalFontSizeRange = document.getElementById('modalFontSizeRange');
+            const columnWidthRange = document.getElementById('columnWidthRange');
+            const lineHeightRange = document.getElementById('lineHeightRange');
+            const letterSpacingRange = document.getElementById('letterSpacingRange');
+            const maxTaskHeightRange = document.getElementById('maxTaskHeightRange');
+            const textShadowRange = document.getElementById('textShadowRange');
+            const textShadowBlurRange = document.getElementById('textShadowBlurRange');
+            const textShadowOffsetRange = document.getElementById('textShadowOffsetRange');
+            const fontFamilySelect = document.getElementById('fontFamilySelect');
+            const taskShadowOpacityRange = document.getElementById('taskShadowOpacityRange');
+            const taskShadowBlurRange2 = document.getElementById('taskShadowBlurRange2');
+            const taskShadowDistanceRange = document.getElementById('taskShadowDistanceRange');
+            const taskShadowAngleRange = document.getElementById('taskShadowAngleRange');
+
+            function openSettingsModal() { renderColumnList(); applySettings(); settingsModalOverlay.classList.add('active'); }
+            function closeSettingsModal() { settingsModalOverlay.classList.remove('active'); applySettings(); saveState(); renderBoard(); }
+
+            function renderColumnList() {
+                columnListContainer.innerHTML = '';
+                state.columns.forEach((col, idx) => {
+                    const li = document.createElement('li');
+                    li.className = 'column-list-item'; li.draggable = true; li.dataset.index = idx;
+                    li.innerHTML = `<i class="ri-draggable" style="color:#9ca3af;cursor:grab;"></i>
+                <input type="text" value="${escapeHtml(col.name)}" data-index="${idx}" class="column-name-input" placeholder="${t('new_column_name')}">
+                <button class="delete-column-btn" data-index="${idx}"><i class="ri-delete-bin-7-fill"></i></button>`;
+                    columnListContainer.appendChild(li);
+                });
+                document.querySelectorAll('.column-list-item').forEach(item => {
+                    item.addEventListener('dragstart', handleDragStart);
+                    item.addEventListener('dragover', handleDragOver);
+                    item.addEventListener('drop', handleDrop);
+                    item.addEventListener('dragend', handleDragEnd);
+                });
+                document.querySelectorAll('.column-name-input').forEach(input => {
+                    input.addEventListener('input', e => {
+                        const idx = parseInt(input.dataset.index);
+                        state.columns[idx].name = input.value.trim() || t('untitled');
+                        saveState();
+                    });
+                });
+                document.querySelectorAll('.delete-column-btn').forEach(btn => {
+                    btn.addEventListener('click', e => {
+                        const idx = parseInt(btn.dataset.index);
+                        const col = state.columns[idx];
+                        if (col.tasks.length > 0) {
+                            if (!confirm(t('confirm_delete_column', col.tasks.length, col.name))) return;
+                        }
+                        if (state.columns.length <= 1) { alert(t('at_least_one_column')); return; }
+                        state.columns.splice(idx, 1);
+                        saveState(); renderColumnList(); renderBoard();
+                    });
+                });
+            }
+
+            let draggedIndex = null;
+            function handleDragStart(e) { draggedIndex = parseInt(e.currentTarget.dataset.index); e.currentTarget.classList.add('dragging'); }
+            function handleDragOver(e) { e.preventDefault(); }
+            function handleDrop(e) {
+                e.preventDefault();
+                const targetIdx = parseInt(e.currentTarget.dataset.index);
+                if (draggedIndex !== null && draggedIndex !== targetIdx) {
+                    const moved = state.columns.splice(draggedIndex, 1)[0];
+                    state.columns.splice(targetIdx, 0, moved);
+                    saveState(); renderColumnList(); renderBoard();
+                }
+                draggedIndex = null;
+            }
+            function handleDragEnd(e) { e.currentTarget.classList.remove('dragging'); draggedIndex = null; }
+
+            addColumnBtn.addEventListener('click', () => {
+                state.columns.push({ id: generateId(), name: t('new_column_name'), tasks: [] });
+                saveState(); renderColumnList(); renderBoard();
+            });
+
+            darkModeToggle.addEventListener('change', () => { state.settings.darkMode = darkModeToggle.checked; applySettings(); saveState(); });
+            borderRadiusToggle.addEventListener('change', () => { state.settings.borderRadius = borderRadiusToggle.checked; applySettings(); saveState(); });
+            transitionsToggle.addEventListener('change', () => { state.settings.transitions = transitionsToggle.checked; applySettings(); saveState(); });
+            stretchColumnsToggle.addEventListener('change', () => { state.settings.stretchColumns = stretchColumnsToggle.checked; applySettings(); saveState(); });
+            taskFontSizeRange.addEventListener('input', () => { state.settings.taskFontSize = parseFloat(taskFontSizeRange.value); document.getElementById('taskFontSizeValue').textContent = state.settings.taskFontSize; applySettings(); saveState(); });
+            columnTitleFontSizeRange.addEventListener('input', () => { state.settings.columnTitleFontSize = parseFloat(columnTitleFontSizeRange.value); document.getElementById('columnTitleFontSizeValue').textContent = state.settings.columnTitleFontSize; applySettings(); saveState(); });
+            modalFontSizeRange.addEventListener('input', () => { state.settings.modalFontSize = parseFloat(modalFontSizeRange.value); document.getElementById('modalFontSizeValue').textContent = state.settings.modalFontSize; applySettings(); saveState(); });
+            columnWidthRange.addEventListener('input', () => { state.settings.columnWidth = parseInt(columnWidthRange.value); document.getElementById('columnWidthValue').textContent = state.settings.columnWidth; applySettings(); saveState(); });
+            lineHeightRange.addEventListener('input', () => { state.settings.lineHeight = parseFloat(lineHeightRange.value); document.getElementById('lineHeightValue').textContent = state.settings.lineHeight; applySettings(); saveState(); });
+            letterSpacingRange.addEventListener('input', () => { state.settings.letterSpacing = parseFloat(letterSpacingRange.value); document.getElementById('letterSpacingValue').textContent = state.settings.letterSpacing; applySettings(); saveState(); });
+            maxTaskHeightRange.addEventListener('input', () => { state.settings.maxTaskHeight = parseInt(maxTaskHeightRange.value); document.getElementById('maxTaskHeightValue').textContent = state.settings.maxTaskHeight; applySettings(); saveState(); });
+            textShadowRange.addEventListener('input', () => { state.settings.textShadowOpacity = parseInt(textShadowRange.value); document.getElementById('textShadowValue').textContent = state.settings.textShadowOpacity; applySettings(); saveState(); });
+            textShadowBlurRange.addEventListener('input', () => { state.settings.textShadowBlur = parseInt(textShadowBlurRange.value); document.getElementById('textShadowBlurValue').textContent = state.settings.textShadowBlur; applySettings(); saveState(); });
+            textShadowOffsetRange.addEventListener('input', () => { state.settings.textShadowOffset = parseInt(textShadowOffsetRange.value); document.getElementById('textShadowOffsetValue').textContent = state.settings.textShadowOffset; applySettings(); saveState(); });
+            fontFamilySelect.addEventListener('change', () => { state.settings.fontFamily = fontFamilySelect.value; applySettings(); saveState(); });
+            taskShadowOpacityRange.addEventListener('input', () => { state.settings.taskShadowOpacity = parseInt(taskShadowOpacityRange.value); document.getElementById('taskShadowOpacityValue').textContent = state.settings.taskShadowOpacity; applySettings(); saveState(); });
+            taskShadowBlurRange2.addEventListener('input', () => { state.settings.taskShadowBlur = parseInt(taskShadowBlurRange2.value); document.getElementById('taskShadowBlurValue2').textContent = state.settings.taskShadowBlur; applySettings(); saveState(); });
+            taskShadowDistanceRange.addEventListener('input', () => { state.settings.taskShadowDistance = parseInt(taskShadowDistanceRange.value); document.getElementById('taskShadowDistanceValue').textContent = state.settings.taskShadowDistance; applySettings(); saveState(); });
+            taskShadowAngleRange.addEventListener('input', () => { state.settings.taskShadowAngle = parseInt(taskShadowAngleRange.value); document.getElementById('taskShadowAngleValue').textContent = state.settings.taskShadowAngle; applySettings(); saveState(); });
+
+            document.getElementById('scaleAccordionBtn').addEventListener('click', function () {
+                document.getElementById('scaleAccordionContent').classList.toggle('open');
+                updateAccordionStates();
+            });
+            document.getElementById('textDisplayAccordionBtn').addEventListener('click', function () {
+                document.getElementById('textDisplayAccordionContent').classList.toggle('open');
+                updateAccordionStates();
+            });
+            document.getElementById('taskShadowAccordionBtn').addEventListener('click', function () {
+                document.getElementById('taskShadowAccordionContent').classList.toggle('open');
+                updateAccordionStates();
+            });
+
+            document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
+            document.getElementById('closeSettingsModalBtn').addEventListener('click', closeSettingsModal);
+            settingsModalOverlay.addEventListener('click', e => { if (e.target === settingsModalOverlay) closeSettingsModal(); });
+
+            document.addEventListener('keydown', function (e) {
+                if (e.key === 'F1') {
+                    e.preventDefault();
+                    openSettingsModal();
+                }
+            });
+
+            document.getElementById('exportAllBtn').addEventListener('click', () => {
+                const dataStr = JSON.stringify(state, null, 2);
+                downloadJSON(dataStr, 'kanban-all.json');
+            });
+            function downloadJSON(dataStr, filename) {
+                const blob = new Blob([dataStr], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url; a.download = filename; a.click();
+                URL.revokeObjectURL(url);
+            }
+
+            document.getElementById('importBtn').addEventListener('click', () => {
+                document.getElementById('importFileInput').click();
+            });
+            document.getElementById('importFileInput').addEventListener('change', function (e) {
+                const file = e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = function (event) {
+                    try {
+                        const imported = JSON.parse(event.target.result);
+                        if (imported.columns && imported.settings) {
+                            state.columns = imported.columns;
+                            state.settings = Object.assign({}, DEFAULT_SETTINGS, imported.settings);
+                        } else if (!imported.columns && imported.fontFamily) {
+                            state.settings = Object.assign({}, DEFAULT_SETTINGS, imported);
+                        } else {
+                            alert(t('invalid_json'));
+                            return;
+                        }
+                        saveState();
+                        applySettings();
+                        renderBoard();
+                        closeSettingsModal();
+                    } catch (err) {
+                        alert(t('json_error'));
+                    }
+                };
+                reader.readAsText(file);
+                this.value = '';
+            });
+
+            loadState();
+            applyLanguage();
+            renderBoard();
+        })();
+    </script>
+</body>
+
+</html>
