@@ -13,7 +13,7 @@
          <td>
             <img src="https://github.com/somenmi/images/raw/main/Yalkee_Corporation/Kanban-Desk/logo.png" width="160" height="160" align="center">
          </td>
-        <td align="center" width="440">
+        <td align="center" width="500">
             <h1><a href="https://yalkee.github.io/Kanban-Desk">Kanban Desk</a></h1>
             <h6>Minimalistic Kanban board for GitHub Pages</h6>
             <p><strong>A lightweight task management tool with deep visual customization, running in the browser without a server</strong></p>
@@ -49,8 +49,8 @@
 ## ✦ Installation and Launch
 
 1. Clone or fork the repository
-2. Enable GitHub Pages for the `main` (or `master`) branch in the repository settings
-3. Open `https://yalkee.github.io/Kanban-Desk`
+2. Enable GitHub Pages for the `main` branch in the repository settings
+3. Open [https://yalkee.github.io/Kanban-Desk](https://yalkee.github.io/Kanban-Desk)
 4. Or simply open `index.html` locally (offline mode works after the first visit via GitHub Pages)
 
 ## ✦ How to Use

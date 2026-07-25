@@ -13,9 +13,9 @@
          <td>
             <img src="https://github.com/somenmi/images/raw/main/Yalkee_Corporation/Kanban-Desk/logo.png" width="160" height="160" align="center">
          </td>
-        <td align="center" width="440">
+        <td align="center" width="500">
             <h1><a href="https://yalkee.github.io/Kanban-Desk">Kanban Desk</a></h1>
-            <h6>Минималистичная канбан-доска для GitHub Pages</h6>
+            <h6>Минималистичная канбан-доска под GitHub Pages</h6>
             <p><strong>Инструмент управления задачами с тонкой настройкой внешнего вида, работающий прямо в браузере без сервера</strong></p>
          </td>
       </tr>
@@ -49,8 +49,8 @@
 ## ✦ Установка и запуск
 
 1. Склонируйте репозиторий или сделайте форк
-2. Включите GitHub Pages для ветки `main` (или `master`) в настройках репозитория
-3. Откройте `https://yalkee.github.io/Kanban-Desk`
+2. Включите GitHub Pages для ветки `main` в настройках репозитория
+3. Откройте [https://yalkee.github.io/Kanban-Desk](https://yalkee.github.io/Kanban-Desk)
 4. Или просто откройте `index.html` локально (офлайн будет работать после первого открытия через GitHub Pages)
 
 ## ✦ Как использовать
